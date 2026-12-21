@@ -13,7 +13,7 @@ struct AnnounceInfo{
     std::string deviceId;
     std::string serviceName;
     uint16_t port;
-}
+};
 
 class DiscoveryService{
 public:

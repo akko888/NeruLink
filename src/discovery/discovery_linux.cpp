@@ -68,27 +68,27 @@ private:
     void createGroup(){
 
         if(!group) group = avahi_entry_group_new(client, groupCallback, this);
-        if(!group && OnError) { OnError(std::string("Avahi entry group function failed") +
+        if(!group) { if(OnError) OnError(std::string("Avahi entry group function failed") +
         avahi_strerror(avahi_client_errno(client))); return; }
 
         if(avahi_entry_group_is_empty(group)){
             int ret = avahi_entry_group_add_service(group, AVAHI_IF_UNSPEC, AVAHI_PROTO_INET, (AvahiPublishFlags)0, 
             info.serviceName.c_str(), "_miku._tcp", nullptr, nullptr, 
-            info.port, ("id=" + info.deviceId).c_str, nullptr);
+            info.port, ("id=" + info.deviceId).c_str(), nullptr);
 
             if(ret == AVAHI_ERR_COLLISION){
                 char* n;
 
-                n = avahi_alternative_service_name(self->info.serviceName.c_str());
+                n = avahi_alternative_service_name(info.serviceName.c_str());
                 info.serviceName = n;
                 avahi_free(n);
                 createGroup();
-            } else if(ret < 0){if(OnError(avahi_strerror(ret)); return;)}
+                return;
+            } else if(ret < 0){ if(OnError) OnError(avahi_strerror(ret)) ; return; }
             
-            if((ret = avahi_entry_group_commit(group) < 0 && OnError)
-                OnError(avahi_strerror(ret));
+            ret = avahi_entry_group_commit(group);
+            if (ret < 0) { if (OnError) OnError(avahi_strerror(ret)); }
         }
-
     }
 
     static void groupCallback(AvahiEntryGroup* g, AvahiEntryGroupState state, void* userdata){
@@ -98,7 +98,7 @@ private:
 
         switch(state){
             case AVAHI_ENTRY_GROUP_ESTABLISHED:
-                if(self->OnAnnounce()) self->OnAnnounce();
+                if(self->OnAnnounce) self->OnAnnounce();
                 break;
             case AVAHI_ENTRY_GROUP_COLLISION: {
                 char* n;
@@ -130,8 +130,8 @@ private:
                 
                 // Create service browser
                 if(self->sb) return;
-                self->sb = avahi_service_browser_new(client, AVAHI_IF_UNSPEC, 
-                    AVAHI_PROTO_INET, "_miku._tcp", NULL, (AvahiLookupFlags)0, browseCallback, this);
+                self->sb = avahi_service_browser_new(self->client, AVAHI_IF_UNSPEC, 
+                    AVAHI_PROTO_INET, "_miku._tcp", NULL, (AvahiLookupFlags)0, browseCallback, self);
                 if(!self->sb && self->OnError) self->OnError(std::string("Failed to create browser: ") + avahi_strerror(avahi_client_errno(c)));
                 
                 // Create group
@@ -262,6 +262,6 @@ static void resolveCallback(
     int error = 0;
 };
 
-std::unique_ptr<DiscoveryService> createDiscoveryService(){
+std::unique_ptr<DiscoveryService> createDiscoveryService(AnnounceInfo info){
     return std::make_unique<AvahiDiscovery>(info);
 }
